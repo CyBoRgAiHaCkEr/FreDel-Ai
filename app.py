@@ -52,8 +52,8 @@ def apply_french_theme():
 
         /* Main Canvas - Warm Parisian Café Cream */
         .stApp {
-            background-color: #FAF8F5;
-            color: #1C2541;
+            background-color: #FAF8F5 !important;
+            color: #1C2541 !important;
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
@@ -110,7 +110,7 @@ def apply_french_theme():
 
         /* Sidebar Styling */
         [data-testid="stSidebar"] {
-            background-color: #F3EFEA;
+            background-color: #F3EFEA !important;
             border-right: 1px solid #E5DEC9;
         }
         [data-testid="stSidebar"] h1,
@@ -171,14 +171,60 @@ def apply_french_theme():
             border-color: #002395;
         }
 
-        /* File Uploader Box */
-        [data-testid="stFileUploader"] {
-            background-color: #FFFFFF;
-            border: 1px dashed #B8AFA0;
-            border-radius: 12px;
-            padding: 0.5rem;
+        /* Expander & File Uploader Dropzone - Fix dark box with dark text */
+        [data-testid="stExpander"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E5DEC9 !important;
+            border-radius: 14px !important;
         }
-        [data-testid="stFileUploader"] * {
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary * {
+            background-color: #FFFFFF !important;
+            color: #1C2541 !important;
+        }
+        [data-testid="stFileUploader"],
+        [data-testid="stFileUploader"] > div,
+        [data-testid="stFileUploaderDropzone"],
+        [data-testid="stFileUploader"] section {
+            background-color: #F9F7F3 !important;
+            color: #1C2541 !important;
+            border-radius: 12px !important;
+        }
+        [data-testid="stFileUploaderDropzone"],
+        [data-testid="stFileUploader"] section {
+            border: 1.5px dashed #B8AFA0 !important;
+            padding: 1rem !important;
+        }
+        [data-testid="stFileUploaderDropzone"] div,
+        [data-testid="stFileUploaderDropzone"] span,
+        [data-testid="stFileUploaderDropzone"] small,
+        [data-testid="stFileUploader"] section div,
+        [data-testid="stFileUploader"] section span,
+        [data-testid="stFileUploader"] section small {
+            color: #1C2541 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] svg,
+        [data-testid="stFileUploader"] section svg {
+            fill: #002395 !important;
+            color: #002395 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] button,
+        [data-testid="stFileUploader"] section button {
+            background-color: #FFFFFF !important;
+            color: #002395 !important;
+            border: 1px solid #002395 !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] button:hover,
+        [data-testid="stFileUploader"] section button:hover {
+            background-color: #002395 !important;
+            color: #FFFFFF !important;
+        }
+        /* Uploaded file list items */
+        [data-testid="stFileUploaderFile"],
+        [data-testid="stFileUploaderFile"] * {
+            background-color: #FFFFFF !important;
             color: #1C2541 !important;
         }
 
@@ -272,12 +318,6 @@ def get_mime_type(ext):
     return mapping.get(ext, "image/jpeg")
 
 def parse_bytes_file(filename, raw_bytes):
-    """
-    Parses a single file's bytes into either:
-      - ('image', (filename, mime_type, b64_str, raw_bytes))
-      - ('text', (filename, extracted_text))
-      - ('zip', list_of_parsed_items)
-    """
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
     if ext == "zip":
@@ -362,7 +402,6 @@ def parse_bytes_file(filename, raw_bytes):
                 text = decoded
 
         else:
-            # Universal fallback for .txt, .md, .html, .xml, code files, and unknown text formats
             text = raw_bytes.decode("utf-8", errors="replace")
 
     except Exception as e:
@@ -371,7 +410,6 @@ def parse_bytes_file(filename, raw_bytes):
     return [("text", (filename, text))]
 
 def process_uploaded_files(uploaded_files):
-    """Processes any number of uploaded files (including nested ZIPs)."""
     all_images = []
     all_docs = []
     for f in uploaded_files:
@@ -440,7 +478,7 @@ with col4:
         st.session_state.quick_prompt = "Give me a mixed verbs worksheet (15 sentences, Present tense)."
 
 # --- 7. UNIVERSAL MULTI-FILE UPLOADER ---
-with st.expander("📎 Joindre des fichiers ou images (Batch illimité : PDF, Word, Excel, PPT, Images, ZIP, Texte...)", expanded=False):
+with st.expander("📎 Joindre des fichiers ou images (Batch illimité : PDF, Word, Excel, PPT, Images, ZIP, Texte...)", expanded=True):
     up_files = st.file_uploader(
         "Upload one or many files (PDF, DOCX, XLSX, PPTX, CSV, TXT, Images, ZIP archives)",
         type=None,

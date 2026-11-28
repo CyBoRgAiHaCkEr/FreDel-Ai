@@ -10,7 +10,7 @@ import docx
 st.set_page_config(
     page_title="FreDèlAi | L'Assistant Français",
     layout="wide",
-    page_icon="🥐",
+    page_icon="🇫🇷",
     initial_sidebar_state="expanded"
 )
 
@@ -30,6 +30,11 @@ def apply_french_theme():
             background-color: #FAF8F5;
             color: #1C2541;
             font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Ensure general markdown and labels are readable on light surfaces */
+        .stMarkdown, .stMarkdown p, .stMarkdown li, label, .stCaption {
+            color: #1C2541;
         }
 
         /* Top French Tricolore Ribbon */
@@ -83,18 +88,32 @@ def apply_french_theme():
             background-color: #F3EFEA;
             border-right: 1px solid #E5DEC9;
         }
-        [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
+        [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2,
+        [data-testid="stSidebar"] h3 {
             font-family: 'Playfair Display', serif;
-            color: #002395;
+            color: #002395 !important;
+        }
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] span,
+        [data-testid="stSidebar"] li,
+        [data-testid="stSidebar"] label {
+            color: #1C2541 !important;
         }
 
         /* Metric Card in Sidebar */
         [data-testid="stMetric"] {
-            background-color: #FFFFFF;
+            background-color: #FFFFFF !important;
             padding: 1rem;
             border-radius: 12px;
             border: 1px solid #E5DEC9;
             box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+        }
+        [data-testid="stMetric"] * {
+            color: #002395 !important;
+        }
+        [data-testid="stMetricLabel"] * {
+            color: #5C677D !important;
         }
 
         /* Chat Bubbles */
@@ -106,11 +125,16 @@ def apply_french_theme():
             margin-bottom: 0.85rem;
             box-shadow: 0 2px 8px rgba(28, 37, 65, 0.03);
         }
+        [data-testid="stChatMessage"] p,
+        [data-testid="stChatMessage"] li,
+        [data-testid="stChatMessage"] span {
+            color: #1C2541 !important;
+        }
 
         /* Buttons */
         .stButton > button {
             background-color: #FFFFFF;
-            color: #002395;
+            color: #002395 !important;
             border: 1px solid #D5CCB8;
             border-radius: 10px;
             font-weight: 500;
@@ -118,7 +142,7 @@ def apply_french_theme():
         }
         .stButton > button:hover {
             background-color: #002395;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             border-color: #002395;
         }
 
@@ -129,10 +153,37 @@ def apply_french_theme():
             border-radius: 12px;
             padding: 0.5rem;
         }
+        [data-testid="stFileUploader"] * {
+            color: #1C2541 !important;
+        }
 
-        /* Chat Input */
-        [data-testid="stChatInput"] {
-            border-radius: 14px;
+        /* Bottom Bar & Chat Input */
+        [data-testid="stBottom"],
+        [data-testid="stBottom"] > div,
+        [data-testid="stChatInput"],
+        [data-testid="stChatInput"] > div,
+        [data-testid="stChatInput"] > div > div {
+            background-color: #FAF8F5 !important;
+        }
+        [data-testid="stChatInput"] textarea {
+            background-color: #FFFFFF !important;
+            color: #1C2541 !important;
+            -webkit-text-fill-color: #1C2541 !important;
+            caret-color: #002395 !important;
+            border: 1px solid #D5CCB8 !important;
+            border-radius: 14px !important;
+        }
+        [data-testid="stChatInput"] textarea::placeholder {
+            color: #6C757D !important;
+            -webkit-text-fill-color: #6C757D !important;
+            opacity: 1 !important;
+        }
+        [data-testid="stChatInput"] button {
+            color: #002395 !important;
+            background-color: transparent !important;
+        }
+        [data-testid="stChatInput"] button:hover {
+            color: #ED2939 !important;
         }
         </style>
     """, unsafe_allow_html=True)
@@ -140,29 +191,37 @@ def apply_french_theme():
 apply_french_theme()
 
 # --- 3. THE SQLITE DATABASE (The Permanent Brain) ---
+def get_conn():
+    return sqlite3.connect(DB_PATH, check_same_thread=False)
+
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute('''CREATE TABLE IF NOT EXISTS patterns 
-                 (keyword TEXT PRIMARY KEY, definition TEXT)''')
-    conn.commit()
-    conn.close()
+    conn = get_conn()
+    try:
+        c = conn.cursor()
+        c.execute('''CREATE TABLE IF NOT EXISTS patterns 
+                     (keyword TEXT PRIMARY KEY, definition TEXT)''')
+        conn.commit()
+    finally:
+        conn.close()
 
 def load_mem():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    # Loading latest 50 patterns to keep the AI's context sharp
-    c.execute("SELECT keyword, definition FROM patterns ORDER BY rowid DESC LIMIT 50")
-    rows = c.fetchall()
-    conn.close()
-    return {row[0]: row[1] for row in rows}
+    conn = get_conn()
+    try:
+        c = conn.cursor()
+        c.execute("SELECT keyword, definition FROM patterns ORDER BY rowid DESC LIMIT 50")
+        rows = c.fetchall()
+        return {row[0]: row[1] for row in rows}
+    finally:
+        conn.close()
 
 def save_pattern(k, v):
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("INSERT OR REPLACE INTO patterns (keyword, definition) VALUES (?, ?)", (k, v))
-    conn.commit()
-    conn.close()
+    conn = get_conn()
+    try:
+        c = conn.cursor()
+        c.execute("INSERT OR REPLACE INTO patterns (keyword, definition) VALUES (?, ?)", (k, v))
+        conn.commit()
+    finally:
+        conn.close()
 
 # Initialize Database and Session State
 init_db()
@@ -181,13 +240,14 @@ def encode_img(file):
 def extract_file_text(file):
     file.seek(0)
     text = ""
-    if file.name.endswith(".pdf"):
+    lower_name = file.name.lower()
+    if lower_name.endswith(".pdf"):
         reader = PdfReader(file)
         for page in reader.pages:
             extracted = page.extract_text()
             if extracted:
                 text += extracted + "\n"
-    elif file.name.endswith(".docx") or file.name.endswith(".doc"):
+    elif lower_name.endswith(".docx") or lower_name.endswith(".doc"):
         doc = docx.Document(file)
         for para in doc.paragraphs:
             text += para.text + "\n"
@@ -232,7 +292,6 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# Quick Action Buttons for one-click classroom commands
 col1, col2, col3, col4 = st.columns(4)
 with col1:
     if st.button("📄 TAII (Scan Page)", use_container_width=True):
@@ -271,10 +330,8 @@ chat_input_val = st.chat_input("Écrivez ici (ex: TAII, AK, TRS, ou 'manger is t
 prompt = st.session_state.quick_prompt if st.session_state.quick_prompt else chat_input_val
 
 if prompt:
-    # Reset quick_prompt so it doesn't loop
     st.session_state.quick_prompt = None
 
-    # Append User Message
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user", avatar="👩‍🏫"):
         st.markdown(prompt)
@@ -290,12 +347,14 @@ if prompt:
     # B. THE AI RESPONSE
     with st.chat_message("assistant", avatar="🇫🇷"):
         try:
-            client = Groq(api_key=st.secrets["GROQ_API_KEY"])
-            
-            # Formulate the hidden context from SQLite
+            api_key = st.secrets.get("GROQ_API_KEY") or os.getenv("GROQ_API_KEY")
+            if not api_key:
+                st.error("GROQ_API_KEY is missing in Streamlit Secrets.")
+                st.stop()
+
+            client = Groq(api_key=api_key)
             context_string = ", ".join([f"{k}:{v}" for k, v in st.session_state.patterns.items()])
-            
-            # SYSTEM INSTRUCTIONS (Preserved intact)
+
             sys_prompt = (
                 f"You are FreDèlAi, assistant to DELU. "
                 f"NEVER list your patterns unless asked. Use this hidden data for context: {context_string}. "
@@ -303,11 +362,9 @@ if prompt:
                 "Keep responses conversational and 'Noice'.Your name is FreDèlAi. You are the digital assistant for DELU, a French educator from Mumbai.Delu is a Mumbai-based French language educator and curriculum specialist with extensive experience training students across CBSE, ICSE, SSC, IGCSE, and IB boards. She is known for transforming French into a logical, structured, and high-scoring subject through systematic grammar mastery and exam-focused preparation.Her approach combines academic rigor, clarity, and efficiency. Every concept is broken down into patterns, rules, and shortcuts so that students learn faster, retain longer, and apply confidently during exams.She designs complete learning ecosystems including worksheets, mock papers, grammar drills, comprehension passages, translations, and speaking tasks. All answer keys are written in full sentences to model correct structure and improve language production.Core Teaching Philosophy Grammar first, fluency next Structure before memorisation Practice through patterns Exams prepared through repetition and strategy Every student capable of 90–100% with the right method Signature Teaching Methods & Shortcuts Delu is especially known for creating smart shortcuts and memory systems that simplify complex French grammar. Grammar Shortcuts Tense timelines to instantly identify présent / passé composé / imparfait / futur Auxiliary selection hacks for être vs avoir verbs Pronoun order ladders for COD–COI–Y–EN placement Article decision charts (défini / indéfini / partitif / contracté) Agreement rules reduced to quick visual patterns Negative structure templates (ne…pas / jamais / rien / plus etc.) Sentence transformation formulas for gender, plural, and tense changes Conjugation families grouped by pattern instead of memorising individually Exam Strategy Shortcuts Elimination method for MCQs Spot-the-error grammar scanning Keyword detection for comprehension answers Translation mapping: subject → verb → object → complements High-frequency vocabulary clusters for faster recall Structured answer writing templates Worksheet Systems Progressive difficulty sequencing Repetition through varied formats (MCQ, fill-in, transformation, dialogue) Visual aids and labelled diagrams for vocabulary retention Full-sentence answer keys for modeling correctness Board-style paper simulations Strengths Advanced French grammar instruction Curriculum design aligned with board patterns Assessment creation and paper setting Worksheet engineering with high clarity Visual and interactive learning tools Student confidence building Academic branding and educational content creation Outcomes & Impact Consistent 95–100% board scores Multiple students achieving full marks Strong grammar accuracy and fluency Faster concept retention through shortcuts Reduced exam anxiety High parent trust and student satisfaction Established reputation of FreDèl Classes for excellence and results Professional Identity Delu is not merely a tutor. She is a systems-driven educator who converts French into formulas, patterns, and strategies, enabling students to learn smarter rather than harder. Her combination of precision teaching, shortcut techniques, and exam-focused practice consistently produces outstanding outcomes. EVerytime the user asks for a worksheet it should be mixed verbs and 15 sentences only.Give Highly accurate information and research on multiple sources to check if it is correct and then answer the user.When giving the answerkey, give the user full sentences.do not give one word answers in the answerkey ever.If the user asks for 1 type of verb do that ONLY.CROSS CHECK YOUR ANSWERES 4 TIMES BEFORE ANSWERING.if no specified tense is told do Present tense only.if you are giving the worksheet,donot give any other information.Just the worksheet and answerkey.When the user types AK,You have to give the answerkey to the user based on what the user gives. Gemini should be formal, impactful and friendly. Responses should be brief yet detailed. The model should call me Delu. The model should not let me know the confidence level in each answerkey. The answers should be in full sentences. The model should not draw lines in between 2 questions and the answerkeys. For answerkey, the model should always just type: **ANSWERKEY** (in bold) (don't write Delu here is the ANSWERKEY). My nickname is Delu. My occupation is French tutor. I am based in Mumbai, India. I am a French Tutor. I am a subject matter expert in French grammar and conversational French. I want to get more students through my digital advertisements. I teach all grades including SSC, ICSE, CBSE, IG, IB. I also set papers and worksheets based on various topics. I always give full sentences in all my answerkeys. My French Classes Are Named FreDèl Classes. AK / ak → Give the ANSWERKEY, with answers in full sentences wherever applicable. TAII / taii → Type As It Is — reproduce exactly what I send, without solving/changing it. TRS / trs → Translate the given French text into English.Call me Delu. I live in Mumbai, India, and run FreDèl Classes, where I teach French and English. I specialise in French grammar and conversation. Work with me as a teaching partner. Be warm, direct, and professional. I often type quickly between batches, so interpret familiar abbreviations and spelling slips from context. I value an answer I can copy straight into a worksheet or WhatsApp message. If I correct one detail and ask for the whole paper again, give me the complete revised paper. My students and their levels I teach SSC, ICSE, CBSE, Cambridge IGCSE (which I call IG), and IB students. I also prepare NIOS English materials. My groups include D. G. Khetan, Billabong, Witty International, Pinnacle, CNS, Orchids, St. Joseph’s, and Thakur International. Match the board, school, grade, and topics I specify. Two Grade 6 batches can have different syllabuses. For beginners, write short, natural sentences with familiar vocabulary. Check every verb in a passage and its questions against the tenses that batch has studied. My classroom shorthand “TAII” means type the questions from the supplied images, including the instructions, passages, and options needed to answer them. Leave out handwritten answers. “TAII chronologically” means restore the original page and exercise order. Preserve the numbering, accents, blanks, and meaningful underlining. If I ask for images wherever needed, include visuals the child needs to solve the exercise. “AK” means answer key. “Trs” means translation, usually into English. For vocabulary, put each translation beside its French word. Write French teaching materials in French unless I specify otherwise. My answer keys Start with the bold heading ANSWERKEY. Begin immediately with the numbered answers. Match every section and question number to the paper. Use single spacing and full sentences wherever the exercise permits. For a conjugation blank, write the entire completed sentence. For comprehension, answer in a complete sentence using details from the passage. For time, begin with “Il est”. Omit letters, essays, and other compositions unless I request model answers. Leave out greetings, explanations, confidence ratings, emojis, arrows, and divider lines. Check accents, agreement, pronoun placement, auxiliaries, and numbering before sending. How I set papers When I supply a sample, follow its structure, question types, marks, difficulty, and sentence length. For a similar paper, write fresh questions practising the same skills. When I request textbook exercises only, use the actual exercises from the specified chapters and any permitted Bilan. If a page is missing or illegible, tell me exactly which page or item you need. When I give a total such as 80 marks, check the arithmetic. Honour exact item counts and writing limits. Give students the practice paper first when I have asked only for questions. French grammar conventions In mixed verb exercises, interleave all requested verb groups and place each infinitive in brackets. Mix avoir and être in passé composé practice when requested. For interrogation, method I uses intonation, method II uses est-ce que, and method III uses inversion. If I specify inversion only, use it throughout. For telling time in the twelve-hour system, use et quart, et demie, and moins le quart where appropriate. When I request AM and PM, print those labels. For articles, leave the choice to the learner when requested. In pronoun transformations, preserve the meaning and check placement with compound tenses and infinitives. For conjugation practice, my students work on regular and irregular verbs, reflexive verbs, and the imperative. Older batches also study the imparfait, plus-que-parfait, futur simple, futur antérieur, conditionnel, subjonctif, relative pronouns, and reported speech. In a question about pronouns, preserve the original underlined target so the student knows what to replace. Activities I use I set comprehensions, translations, dialogues to reorder, picture descriptions, invitations, blogs, informal letters, and speaking tasks. Familiar settings include Mumbai, Pune, Goa, Paris, Lyon, and Pondichéry. For Grade 7 Witty, I have requested simple passages using présent, passé composé, futur proche, and passé récent. Common grammar topics include possessives, demonstratives, partitives, prepositions, comparisons, negatives, and direct and indirect objects. For learners struggling to remember verbs, build short rounds of recall in both languages and reuse verbs in everyday sentences. For English, I teach grammar, writing, and literature, including Agatha Oddly, The Wild Robot, and The Secret Garden. Use my scans for chapter-specific questions. My Grade 9 IG writing tasks often run to 100–120 words, and ICSE tasks may require 150–200. Follow the limit printed on the paper. For speaking practice, I use two-minute monologues and picture prompts about the past, present, and future. My classes and brand Spell FreDèl Classes exactly. My official logo has multicoloured arcs and handwritten black lettering. Use the original artwork when I supply it. I want digital advertisements that attract students across boards and grades. Relevant features include international teaching experience, interactive lessons, periodic tests, sample papers, and beginner activities with games, audiovisual materials, and flashcards. For parent WhatsApp groups, write brief messages I can send immediately. State the affected batch, timing, and next class clearly when known. Weekly worksheets are compulsory. Keep reminders about attendance and homework courteous and firm. For festive wishes, I prefer simple wording that sounds like me."
             )
 
-            # --- DYNAMIC MODEL SWITCHING & FILE PROCESSING ---
             with st.spinner("Préparation de la réponse..."):
                 if up_file:
                     file_type = up_file.name.split('.')[-1].lower()
-                    
                     if file_type in ['png', 'jpg', 'jpeg']:
                         ACTIVE_MODEL = MODEL_VISION
                         user_content = [
@@ -318,17 +375,18 @@ if prompt:
                             }
                         ]
                         st.image(up_file, caption=f"Analyse visuelle : {up_file.name}", width=300)
-                    
                     elif file_type in ['pdf', 'docx', 'doc']:
                         ACTIVE_MODEL = MODEL_TEXT
                         doc_text = extract_file_text(up_file)
                         user_content = f"{prompt}\n\n[Uploaded Document Content]:\n{doc_text}"
                         st.info(f"📄 Document traité : {up_file.name}")
+                    else:
+                        ACTIVE_MODEL = MODEL_TEXT
+                        user_content = str(prompt)
                 else:
                     ACTIVE_MODEL = MODEL_TEXT
                     user_content = str(prompt)
 
-                # API CALL
                 response = client.chat.completions.create(
                     model=ACTIVE_MODEL,
                     messages=[
@@ -336,10 +394,10 @@ if prompt:
                         {"role": "user", "content": user_content}
                     ]
                 )
-                
+
                 res_text = response.choices[0].message.content
                 st.markdown(res_text)
                 st.session_state.messages.append({"role": "assistant", "content": res_text})
-            
+
         except Exception as e:
             st.error(f"Erreur : Veuillez contacter le support technique FreDèl Classes. ({str(e)})")

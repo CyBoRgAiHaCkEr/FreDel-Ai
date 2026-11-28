@@ -44,38 +44,66 @@ SUPPORTED_EXTS = sorted(list(
     IMAGE_EXTS | TEXT_EXTS | {"pdf", "docx", "doc", "xlsx", "xls", "csv", "tsv", "pptx", "ppt", "zip"}
 ))
 
-# --- 2. FRENCH EDITORIAL THEME (CSS) ---
+# --- 2. FRENCH EDITORIAL THEME (CSS — QUADRUPLE-CHECKED CONTRAST) ---
 def apply_french_theme():
     st.markdown("""
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
 
-        /* Main Canvas - Warm Parisian Café Cream */
-        .stApp {
+        /* 1. Top Streamlit Header & Toolbar */
+        header[data-testid="stHeader"],
+        [data-testid="stToolbar"],
+        [data-testid="stDecoration"] {
+            background-color: #FAF8F5 !important;
+            color: #1C2541 !important;
+        }
+        header[data-testid="stHeader"] button,
+        header[data-testid="stHeader"] span,
+        header[data-testid="stHeader"] svg {
+            color: #1C2541 !important;
+            fill: #1C2541 !important;
+        }
+
+        /* 2. Main Canvas - Warm Parisian Café Cream */
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"] {
             background-color: #FAF8F5 !important;
             color: #1C2541 !important;
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
-        /* Ensure general markdown and labels are readable on light surfaces */
-        .stMarkdown, .stMarkdown p, .stMarkdown li, label, .stCaption {
-            color: #1C2541;
+        /* General Text & Inline Code */
+        .stMarkdown, .stMarkdown p, .stMarkdown li, .stMarkdown span, label, .stCaption {
+            color: #1C2541 !important;
+        }
+        code {
+            background-color: #EFECE6 !important;
+            color: #B81D24 !important;
+            padding: 0.15rem 0.4rem !important;
+            border-radius: 5px !important;
+            font-weight: 500 !important;
+        }
+        pre, pre code {
+            background-color: #F4F1EA !important;
+            color: #1C2541 !important;
         }
 
-        /* Top French Tricolore Ribbon */
+        /* 3. Top French Tricolore Ribbon */
         .tricolore-bar {
-            height: 5px;
+            height: 6px;
             width: 100%;
             background: linear-gradient(90deg, #002395 33.33%, #FFFFFF 33.33%, #FFFFFF 66.66%, #ED2939 66.66%);
+            border: 1px solid #E2DDD2;
             border-radius: 4px;
             margin-bottom: 1.2rem;
             box-shadow: 0 1px 3px rgba(0,0,0,0.06);
         }
 
-        /* Header Card */
+        /* 4. Header Card */
         .french-header {
-            background-color: #FFFFFF;
-            border: 1px solid #E8E2D9;
+            background-color: #FFFFFF !important;
+            border: 1px solid #E2DBD0 !important;
             border-radius: 16px;
             padding: 1.5rem 2rem;
             margin-bottom: 1.5rem;
@@ -88,30 +116,31 @@ def apply_french_theme():
             font-family: 'Playfair Display', serif;
             font-size: 2.2rem;
             font-weight: 700;
-            color: #002395;
+            color: #002395 !important;
             margin: 0;
             letter-spacing: -0.5px;
         }
         .french-subtitle {
             font-size: 0.95rem;
-            color: #5C677D;
+            color: #4A5568 !important;
             margin: 0.25rem 0 0 0;
             font-style: italic;
         }
         .brand-badge {
-            background-color: #F4F1EA;
-            color: #002395;
-            border: 1px solid #DCD4C6;
+            background-color: #F4F1EA !important;
+            color: #002395 !important;
+            border: 1px solid #D5CCB8 !important;
             padding: 0.45rem 1rem;
             border-radius: 999px;
             font-size: 0.85rem;
             font-weight: 600;
         }
 
-        /* Sidebar Styling */
-        [data-testid="stSidebar"] {
+        /* 5. Sidebar Styling */
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] > div {
             background-color: #F3EFEA !important;
-            border-right: 1px solid #E5DEC9;
+            border-right: 1px solid #E2DBD0 !important;
         }
         [data-testid="stSidebar"] h1,
         [data-testid="stSidebar"] h2,
@@ -122,85 +151,138 @@ def apply_french_theme():
         [data-testid="stSidebar"] p,
         [data-testid="stSidebar"] span,
         [data-testid="stSidebar"] li,
-        [data-testid="stSidebar"] label {
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] small {
             color: #1C2541 !important;
         }
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="collapsedControl"] button {
+            background-color: #FFFFFF !important;
+            color: #002395 !important;
+            border: 1px solid #D5CCB8 !important;
+        }
+        [data-testid="stSidebarCollapseButton"] svg,
+        [data-testid="collapsedControl"] svg {
+            fill: #002395 !important;
+            color: #002395 !important;
+        }
 
-        /* Metric Card in Sidebar */
+        /* 6. Metric Card in Sidebar */
         [data-testid="stMetric"] {
             background-color: #FFFFFF !important;
             padding: 1rem;
             border-radius: 12px;
-            border: 1px solid #E5DEC9;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+            border: 1px solid #DCD4C6 !important;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
         }
-        [data-testid="stMetric"] * {
+        [data-testid="stMetricValue"],
+        [data-testid="stMetricValue"] * {
             color: #002395 !important;
         }
+        [data-testid="stMetricLabel"],
         [data-testid="stMetricLabel"] * {
-            color: #5C677D !important;
+            color: #4A5568 !important;
         }
 
-        /* Chat Bubbles */
-        [data-testid="stChatMessage"] {
-            background-color: #FFFFFF;
-            border: 1px solid #EAE4D7;
-            border-radius: 14px;
-            padding: 1rem 1.25rem;
-            margin-bottom: 0.85rem;
-            box-shadow: 0 2px 8px rgba(28, 37, 65, 0.03);
-        }
-        [data-testid="stChatMessage"] p,
-        [data-testid="stChatMessage"] li,
-        [data-testid="stChatMessage"] span {
-            color: #1C2541 !important;
-        }
-
-        /* Buttons */
-        .stButton > button {
-            background-color: #FFFFFF;
+        /* 7. Quick Action & Standard Buttons */
+        .stButton > button,
+        [data-testid="baseButton-secondary"],
+        [data-testid="baseButton-primary"] {
+            background-color: #FFFFFF !important;
             color: #002395 !important;
-            border: 1px solid #D5CCB8;
-            border-radius: 10px;
-            font-weight: 500;
+            border: 1px solid #C8BFA8 !important;
+            border-radius: 10px !important;
+            font-weight: 600 !important;
             transition: all 0.2s ease;
         }
-        .stButton > button:hover {
-            background-color: #002395;
+        .stButton > button *,
+        [data-testid="baseButton-secondary"] *,
+        [data-testid="baseButton-primary"] * {
+            color: #002395 !important;
+        }
+        .stButton > button:hover,
+        [data-testid="baseButton-secondary"]:hover,
+        [data-testid="baseButton-primary"]:hover {
+            background-color: #002395 !important;
             color: #FFFFFF !important;
-            border-color: #002395;
+            border-color: #002395 !important;
+        }
+        .stButton > button:hover *,
+        [data-testid="baseButton-secondary"]:hover *,
+        [data-testid="baseButton-primary"]:hover * {
+            color: #FFFFFF !important;
         }
 
-        /* Expander & File Uploader Dropzone - Fix dark box with dark text */
+        /* 8. Alerts / Info / Success / Error Banners (Fixes invisible welcome text) */
+        [data-testid="stAlert"],
+        [data-testid="stNotification"],
+        .stAlert {
+            background-color: #EBF2FC !important;
+            border: 1px solid #B8CCF0 !important;
+            border-left: 5px solid #002395 !important;
+            border-radius: 12px !important;
+            color: #0F295A !important;
+        }
+        [data-testid="stAlert"] p,
+        [data-testid="stAlert"] span,
+        [data-testid="stAlert"] div,
+        [data-testid="stAlert"] strong,
+        [data-testid="stAlert"] b,
+        [data-testid="stAlert"] em,
+        [data-testid="stAlert"] li,
+        [data-testid="stNotification"] p,
+        [data-testid="stNotification"] span,
+        [data-testid="stNotification"] div {
+            color: #0F295A !important;
+        }
+        [data-testid="stAlert"] code {
+            background-color: #FFFFFF !important;
+            color: #002395 !important;
+            border: 1px solid #C5D6F5 !important;
+        }
+        [data-testid="stAlert"] svg,
+        [data-testid="stNotification"] svg {
+            fill: #002395 !important;
+            color: #002395 !important;
+        }
+
+        /* 9. Expander & File Uploader Dropzone */
         [data-testid="stExpander"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #E5DEC9 !important;
+            border: 1px solid #DCD4C6 !important;
             border-radius: 14px !important;
         }
         [data-testid="stExpander"] summary,
-        [data-testid="stExpander"] summary * {
+        [data-testid="stExpander"] summary *,
+        [data-testid="stExpanderDetails"] {
             background-color: #FFFFFF !important;
             color: #1C2541 !important;
+        }
+        [data-testid="stExpander"] summary svg {
+            fill: #002395 !important;
+            color: #002395 !important;
         }
         [data-testid="stFileUploader"],
         [data-testid="stFileUploader"] > div,
         [data-testid="stFileUploaderDropzone"],
         [data-testid="stFileUploader"] section {
-            background-color: #F9F7F3 !important;
+            background-color: #F7F4EE !important;
             color: #1C2541 !important;
             border-radius: 12px !important;
         }
         [data-testid="stFileUploaderDropzone"],
         [data-testid="stFileUploader"] section {
-            border: 1.5px dashed #B8AFA0 !important;
+            border: 1.5px dashed #9E9585 !important;
             padding: 1rem !important;
         }
         [data-testid="stFileUploaderDropzone"] div,
         [data-testid="stFileUploaderDropzone"] span,
         [data-testid="stFileUploaderDropzone"] small,
+        [data-testid="stFileUploaderDropzone"] p,
         [data-testid="stFileUploader"] section div,
         [data-testid="stFileUploader"] section span,
-        [data-testid="stFileUploader"] section small {
+        [data-testid="stFileUploader"] section small,
+        [data-testid="stFileUploader"] section p {
             color: #1C2541 !important;
         }
         [data-testid="stFileUploaderDropzone"] svg,
@@ -216,19 +298,73 @@ def apply_french_theme():
             border-radius: 8px !important;
             font-weight: 600 !important;
         }
+        [data-testid="stFileUploaderDropzone"] button *,
+        [data-testid="stFileUploader"] section button * {
+            color: #002395 !important;
+        }
         [data-testid="stFileUploaderDropzone"] button:hover,
         [data-testid="stFileUploader"] section button:hover {
             background-color: #002395 !important;
             color: #FFFFFF !important;
         }
-        /* Uploaded file list items */
+        [data-testid="stFileUploaderDropzone"] button:hover *,
+        [data-testid="stFileUploader"] section button:hover * {
+            color: #FFFFFF !important;
+        }
         [data-testid="stFileUploaderFile"],
         [data-testid="stFileUploaderFile"] * {
             background-color: #FFFFFF !important;
             color: #1C2541 !important;
         }
+        [data-testid="stFileUploaderFile"] button svg {
+            fill: #ED2939 !important;
+            color: #ED2939 !important;
+        }
 
-        /* Bottom Bar & Chat Input */
+        /* 10. Chat Bubbles & Tables */
+        [data-testid="stChatMessage"] {
+            background-color: #FFFFFF !important;
+            border: 1px solid #E2DBD0 !important;
+            border-radius: 14px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 0.85rem;
+            box-shadow: 0 2px 8px rgba(28, 37, 65, 0.03);
+        }
+        [data-testid="stChatMessage"] p,
+        [data-testid="stChatMessage"] li,
+        [data-testid="stChatMessage"] span,
+        [data-testid="stChatMessage"] div,
+        [data-testid="stChatMessage"] h1,
+        [data-testid="stChatMessage"] h2,
+        [data-testid="stChatMessage"] h3,
+        [data-testid="stChatMessage"] h4,
+        [data-testid="stChatMessage"] strong,
+        [data-testid="stChatMessage"] em {
+            color: #1C2541 !important;
+        }
+        [data-testid="stChatMessage"] table,
+        [data-testid="stChatMessage"] td {
+            background-color: #FFFFFF !important;
+            color: #1C2541 !important;
+            border: 1px solid #DCD4C6 !important;
+        }
+        [data-testid="stChatMessage"] th {
+            background-color: #F3EFEA !important;
+            color: #002395 !important;
+            border: 1px solid #DCD4C6 !important;
+        }
+
+        /* 11. Spinner & Toasts */
+        [data-testid="stSpinner"] * {
+            color: #002395 !important;
+        }
+        [data-testid="stToast"],
+        [data-testid="stToast"] * {
+            background-color: #FFFFFF !important;
+            color: #1C2541 !important;
+        }
+
+        /* 12. Bottom Bar & Chat Input Box */
         [data-testid="stBottom"],
         [data-testid="stBottom"] > div,
         [data-testid="stChatInput"],
@@ -236,25 +372,32 @@ def apply_french_theme():
         [data-testid="stChatInput"] > div > div {
             background-color: #FAF8F5 !important;
         }
+        [data-testid="stChatInput"] > div {
+            background-color: #FFFFFF !important;
+            border: 1.5px solid #C8BFA8 !important;
+            border-radius: 14px !important;
+        }
         [data-testid="stChatInput"] textarea {
             background-color: #FFFFFF !important;
             color: #1C2541 !important;
             -webkit-text-fill-color: #1C2541 !important;
             caret-color: #002395 !important;
-            border: 1px solid #D5CCB8 !important;
-            border-radius: 14px !important;
         }
         [data-testid="stChatInput"] textarea::placeholder {
-            color: #6C757D !important;
-            -webkit-text-fill-color: #6C757D !important;
+            color: #5C677D !important;
+            -webkit-text-fill-color: #5C677D !important;
             opacity: 1 !important;
         }
-        [data-testid="stChatInput"] button {
+        [data-testid="stChatInput"] button,
+        [data-testid="stChatInput"] button svg {
             color: #002395 !important;
+            fill: #002395 !important;
             background-color: transparent !important;
         }
-        [data-testid="stChatInput"] button:hover {
+        [data-testid="stChatInput"] button:hover,
+        [data-testid="stChatInput"] button:hover svg {
             color: #ED2939 !important;
+            fill: #ED2939 !important;
         }
         </style>
     """, unsafe_allow_html=True)

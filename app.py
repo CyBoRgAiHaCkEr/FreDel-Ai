@@ -2,9 +2,24 @@ import streamlit as st
 import sqlite3
 import base64
 import os
+import io
+import csv
+import json
+import zipfile
 from groq import Groq
 from pypdf import PdfReader
 import docx
+
+# Optional parsers with graceful fallbacks
+try:
+    import openpyxl
+except ImportError:
+    openpyxl = None
+
+try:
+    from pptx import Presentation
+except ImportError:
+    Presentation = None
 
 # --- 1. CORE CONFIG ---
 st.set_page_config(
@@ -18,6 +33,16 @@ st.set_page_config(
 MODEL_TEXT = "openai/gpt-oss-120b"
 MODEL_VISION = "qwen/qwen3.8-27b"
 DB_PATH = "permanent_brain.db"
+
+IMAGE_EXTS = {"png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "tif"}
+TEXT_EXTS = {
+    "txt", "md", "markdown", "rst", "log", "rtf",
+    "json", "jsonl", "yaml", "yml", "xml", "html", "htm",
+    "py", "js", "ts", "java", "c", "cpp", "cs", "go", "rb", "php", "sql", "sh", "tex"
+}
+SUPPORTED_EXTS = sorted(list(
+    IMAGE_EXTS | TEXT_EXTS | {"pdf", "docx", "doc", "xlsx", "xls", "csv", "tsv", "pptx", "ppt", "zip"}
+))
 
 # --- 2. FRENCH EDITORIAL THEME (CSS) ---
 def apply_french_theme():
@@ -232,26 +257,133 @@ if "messages" not in st.session_state:
 if "quick_prompt" not in st.session_state:
     st.session_state.quick_prompt = None
 
-# --- 4. VISION & DOCUMENT UTILS ---
-def encode_img(file):
-    file.seek(0)
-    return base64.b64encode(file.read()).decode('utf-8')
+# --- 4. UNIVERSAL MULTI-FILE & VISION PARSER ---
+def get_mime_type(ext):
+    mapping = {
+        "png": "image/png",
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "webp": "image/webp",
+        "gif": "image/gif",
+        "bmp": "image/bmp",
+        "tiff": "image/tiff",
+        "tif": "image/tiff",
+    }
+    return mapping.get(ext, "image/jpeg")
 
-def extract_file_text(file):
-    file.seek(0)
+def parse_bytes_file(filename, raw_bytes):
+    """
+    Parses a single file's bytes into either:
+      - ('image', (filename, mime_type, b64_str, raw_bytes))
+      - ('text', (filename, extracted_text))
+      - ('zip', list_of_parsed_items)
+    """
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+    if ext == "zip":
+        results = []
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                for member in sorted(zf.namelist()):
+                    if member.endswith("/") or "__MACOSX" in member or os.path.basename(member).startswith("."):
+                        continue
+                    try:
+                        member_bytes = zf.read(member)
+                        results.extend(parse_bytes_file(member, member_bytes))
+                    except Exception as e:
+                        results.append(("text", (member, f"[Error reading archive entry: {e}]")))
+        except Exception as e:
+            results.append(("text", (filename, f"[Error opening ZIP archive: {e}]")))
+        return results
+
+    if ext in IMAGE_EXTS:
+        b64_str = base64.b64encode(raw_bytes).decode("utf-8")
+        return [("image", (filename, get_mime_type(ext), b64_str, raw_bytes))]
+
     text = ""
-    lower_name = file.name.lower()
-    if lower_name.endswith(".pdf"):
-        reader = PdfReader(file)
-        for page in reader.pages:
-            extracted = page.extract_text()
-            if extracted:
-                text += extracted + "\n"
-    elif lower_name.endswith(".docx") or lower_name.endswith(".doc"):
-        doc = docx.Document(file)
-        for para in doc.paragraphs:
-            text += para.text + "\n"
-    return text
+    try:
+        if ext == "pdf":
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            pages = []
+            for idx, page in enumerate(reader.pages, start=1):
+                extracted = page.extract_text() or ""
+                pages.append(f"--- Page {idx} ---\n{extracted}")
+            text = "\n".join(pages)
+
+        elif ext in {"docx", "doc"}:
+            doc = docx.Document(io.BytesIO(raw_bytes))
+            parts = [p.text for p in doc.paragraphs if p.text.strip()]
+            for table in doc.tables:
+                for row in table.rows:
+                    parts.append(" | ".join(cell.text.strip() for cell in row.cells))
+            text = "\n".join(parts)
+
+        elif ext in {"xlsx", "xls"}:
+            if openpyxl is not None:
+                wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), data_only=True)
+                sheets_out = []
+                for sheet_name in wb.sheetnames:
+                    ws = wb[sheet_name]
+                    rows_out = []
+                    for row in ws.iter_rows(values_only=True):
+                        if any(cell is not None for cell in row):
+                            rows_out.append(" | ".join("" if c is None else str(c) for c in row))
+                    sheets_out.append(f"--- Sheet: {sheet_name} ---\n" + "\n".join(rows_out))
+                text = "\n\n".join(sheets_out)
+            else:
+                text = "[Excel file uploaded — install 'openpyxl' in requirements.txt to extract cells]"
+
+        elif ext in {"pptx", "ppt"}:
+            if Presentation is not None:
+                prs = Presentation(io.BytesIO(raw_bytes))
+                slides_out = []
+                for idx, slide in enumerate(prs.slides, start=1):
+                    slide_lines = []
+                    for shape in slide.shapes:
+                        if hasattr(shape, "text") and shape.text.strip():
+                            slide_lines.append(shape.text.strip())
+                    slides_out.append(f"--- Slide {idx} ---\n" + "\n".join(slide_lines))
+                text = "\n\n".join(slides_out)
+            else:
+                text = "[PowerPoint file uploaded — install 'python-pptx' in requirements.txt to extract slides]"
+
+        elif ext in {"csv", "tsv"}:
+            delimiter = "\t" if ext == "tsv" else ","
+            decoded = raw_bytes.decode("utf-8", errors="replace")
+            reader = csv.reader(io.StringIO(decoded), delimiter=delimiter)
+            text = "\n".join(" | ".join(row) for row in reader)
+
+        elif ext == "json":
+            decoded = raw_bytes.decode("utf-8", errors="replace")
+            try:
+                parsed_json = json.loads(decoded)
+                text = json.dumps(parsed_json, indent=2, ensure_ascii=False)
+            except Exception:
+                text = decoded
+
+        else:
+            # Universal fallback for .txt, .md, .html, .xml, code files, and unknown text formats
+            text = raw_bytes.decode("utf-8", errors="replace")
+
+    except Exception as e:
+        text = f"[Could not parse {filename}: {e}]"
+
+    return [("text", (filename, text))]
+
+def process_uploaded_files(uploaded_files):
+    """Processes any number of uploaded files (including nested ZIPs)."""
+    all_images = []
+    all_docs = []
+    for f in uploaded_files:
+        f.seek(0)
+        raw = f.read()
+        parsed_items = parse_bytes_file(f.name, raw)
+        for kind, payload in parsed_items:
+            if kind == "image":
+                all_images.append(payload)
+            elif kind == "text":
+                all_docs.append(payload)
+    return all_images, all_docs
 
 # --- 5. SIDEBAR UI (L'Atelier) ---
 with st.sidebar:
@@ -279,6 +411,7 @@ with st.sidebar:
     st.caption("Moteurs IA Actifs :")
     st.caption("• Logique : `gpt-oss-120b`")
     st.caption("• Vision : `qwen3.8-27b`")
+    st.caption("• Fichiers : Batch Multi-Format + ZIP")
 
 # --- 6. MAIN HEADER & QUICK ACTION CHIPS ---
 st.markdown('<div class="tricolore-bar"></div>', unsafe_allow_html=True)
@@ -306,19 +439,20 @@ with col4:
     if st.button("📝 Mixed Verb Worksheet", use_container_width=True):
         st.session_state.quick_prompt = "Give me a mixed verbs worksheet (15 sentences, Present tense)."
 
-# --- 7. DOCUMENT & VISION UPLOADER ---
-with st.expander("📎 Joindre un document ou une image (PDF, Word, Photo)", expanded=False):
-    up_file = st.file_uploader(
-        "Upload worksheet, textbook page, or notes",
-        type=['png', 'jpg', 'jpeg', 'pdf', 'docx', 'doc'],
+# --- 7. UNIVERSAL MULTI-FILE UPLOADER ---
+with st.expander("📎 Joindre des fichiers ou images (Batch illimité : PDF, Word, Excel, PPT, Images, ZIP, Texte...)", expanded=False):
+    up_files = st.file_uploader(
+        "Upload one or many files (PDF, DOCX, XLSX, PPTX, CSV, TXT, Images, ZIP archives)",
+        type=None,
+        accept_multiple_files=True,
         label_visibility="collapsed"
     )
-    if up_file:
-        st.success(f"Fichier prêt : **{up_file.name}**")
+    if up_files:
+        st.success(f"**{len(up_files)}** fichier(s) chargé(s) : " + ", ".join([f"`{f.name}`" for f in up_files]))
 
 # --- 8. CONVERSATION HISTORY ---
 if not st.session_state.messages:
-    st.info("Bienvenue ! Posez une question, téléchargez une page d'exercice avec **TAII**, ou demandez un **AK**.")
+    st.info("Bienvenue ! Posez une question, téléchargez un ou plusieurs fichiers/images avec **TAII**, ou demandez un **AK**.")
 
 for m in st.session_state.messages:
     avatar = "👩‍🏫" if m["role"] == "user" else "🇫🇷"
@@ -336,7 +470,7 @@ if prompt:
     with st.chat_message("user", avatar="👩‍🏫"):
         st.markdown(prompt)
 
-    # A. THE TAII CHECK (Pattern Learning)
+    # A. PATTERN LEARNING CHECK
     if " is " in prompt.lower() and len(prompt.split()) < 10:
         parts = prompt.lower().split(" is ", 1)
         k, v = parts[0].strip(), parts[1].strip()
@@ -363,26 +497,33 @@ if prompt:
             )
 
             with st.spinner("Préparation de la réponse..."):
-                if up_file:
-                    file_type = up_file.name.split('.')[-1].lower()
-                    if file_type in ['png', 'jpg', 'jpeg']:
-                        ACTIVE_MODEL = MODEL_VISION
-                        user_content = [
-                            {"type": "text", "text": str(prompt)},
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:image/jpeg;base64,{encode_img(up_file)}"}
-                            }
+                if up_files:
+                    images, docs = process_uploaded_files(up_files)
+
+                    combined_doc_text = ""
+                    if docs:
+                        doc_blocks = [
+                            f"=== FILE: {fname} ===\n{ftext}"
+                            for fname, ftext in docs
                         ]
-                        st.image(up_file, caption=f"Analyse visuelle : {up_file.name}", width=300)
-                    elif file_type in ['pdf', 'docx', 'doc']:
-                        ACTIVE_MODEL = MODEL_TEXT
-                        doc_text = extract_file_text(up_file)
-                        user_content = f"{prompt}\n\n[Uploaded Document Content]:\n{doc_text}"
-                        st.info(f"📄 Document traité : {up_file.name}")
+                        combined_doc_text = "\n\n[Uploaded Documents Content]:\n" + "\n\n".join(doc_blocks)
+                        st.info(f"📄 {len(docs)} document(s) traité(s) : " + ", ".join(d[0] for d in docs))
+
+                    if images:
+                        ACTIVE_MODEL = MODEL_VISION
+                        full_text_prompt = f"{prompt}{combined_doc_text}"
+                        user_content = [{"type": "text", "text": full_text_prompt}]
+                        cols = st.columns(min(len(images), 4))
+                        for idx, (fname, mime, b64_str, raw_bytes) in enumerate(images):
+                            user_content.append({
+                                "type": "image_url",
+                                "image_url": {"url": f"data:{mime};base64,{b64_str}"}
+                            })
+                            with cols[idx % len(cols)]:
+                                st.image(raw_bytes, caption=fname, use_container_width=True)
                     else:
                         ACTIVE_MODEL = MODEL_TEXT
-                        user_content = str(prompt)
+                        user_content = f"{prompt}{combined_doc_text}"
                 else:
                     ACTIVE_MODEL = MODEL_TEXT
                     user_content = str(prompt)
